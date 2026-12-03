@@ -1,0 +1,47 @@
+name: CI and deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  REGION: us-central1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest -r worker/requirements.txt -r receptor/requirements.txt
+      - run: pytest tests/
+
+  # O deploy só roda quando o repositório está configurado com um projeto GCP:
+  #   variável  GCP_PROJECT_ID
+  #   secrets   WORKLOAD_IDENTITY_PROVIDER, DEPLOYER_SERVICE_ACCOUNT
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy Receptor
+        run: gcloud run deploy slack-receptor --source=./receptor --region=${{ env.REGION }} --project=${{ vars.GCP_PROJECT_ID }}
+
+      - name: Deploy Worker
+        run: gcloud run deploy slack-worker --source=./worker --region=${{ env.REGION }} --project=${{ vars.GCP_PROJECT_ID }}

@@ -1,0 +1,8 @@
+functions-framework==3.*
+google-cloud-secret-manager==2.*
+google-cloud-bigquery==3.*
+google-cloud-discoveryengine==0.*
+google-auth==2.*
+google-genai==1.*
+requests==2.*
+python-docx==1.*
